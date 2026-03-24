@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gold COT Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg-primary:#0d1117;
+  --bg-secondary:#161b22;
+  --bg-card:#1c2128;
+  --bg-hover:#21262d;
+  --border:#30363d;
+  --text-primary:#e6edf3;
+  --text-secondary:#8b949e;
+  --text-muted:#6e7681;
+  --accent:#f0b429;
+  --accent-dim:#cc8800;
+  --green-bright:#00ff88;
+  --green:#22c55e;
+  --yellow:#eab308;
+  --orange:#f97316;
+  --red:#ef4444;
+  --indigo:#6366f1;
+  --sidebar-width:230px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg-primary);color:var(--text-primary);min-height:100vh;display:flex}
+
+/* ─── Sidebar ─── */
+.sidebar{width:var(--sidebar-width);background:var(--bg-secondary);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;height:100vh;overflow-y:auto;z-index:100}
+.sidebar-logo{padding:22px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:11px}
+.logo-icon{width:38px;height:38px;background:linear-gradient(135deg,var(--accent),var(--accent-dim));border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;color:#000;letter-spacing:-1px;flex-shrink:0}
+.logo-text{font-size:15px;font-weight:700;color:var(--text-primary);line-height:1.2}
+.logo-sub{font-size:10.5px;color:var(--text-muted);margin-top:1px}
+.nav-section{padding:14px 10px 4px}
+.nav-label{font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em;padding:6px 8px 3px}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:13.5px;color:var(--text-secondary);transition:all .15s;margin-bottom:1px;user-select:none}
+.nav-item:hover,.nav-item.active{background:var(--bg-hover);color:var(--text-primary)}
+.nav-item.active{color:var(--accent)}
+.nav-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sig-row{display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:12px;color:var(--text-muted)}
+.sidebar-footer{margin-top:auto;padding:14px;border-top:1px solid var(--border)}
+.upload-btn{width:100%;background:linear-gradient(135deg,var(--accent),var(--accent-dim));border:none;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:700;color:#000;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:opacity .2s}
+.upload-btn:hover{opacity:.88}
+#fileInput{display:none}
+.upload-status{font-size:11px;color:var(--text-muted);text-align:center;margin-top:7px;min-height:16px}
+.upload-status.ok{color:var(--green-bright)}
+
+/* ─── Main ─── */
+.main{margin-left:var(--sidebar-width);flex:1;display:flex;flex-direction:column;min-height:100vh}
+
+/* ─── Header ─── */
+.header{background:var(--bg-secondary);border-bottom:1px solid var(--border);padding:14px 22px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;position:sticky;top:0;z-index:50}
+.header-title{font-size:17px;font-weight:700}
+.header-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.ctrl-group{display:flex;flex-direction:column;gap:3px}
+.ctrl-label{font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}
+select{background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);padding:8px 30px 8px 11px;border-radius:7px;font-size:13.5px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%238b949e' d='M5 7L0 2h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;min-width:140px;transition:border-color .15s}
+select:hover{border-color:rgba(240,180,41,.5)}
+select:focus{outline:none;border-color:var(--accent)}
+select:disabled{opacity:.45;cursor:default}
+
+/* ─── Content ─── */
+.content{padding:22px;flex:1}
+
+/* ─── Empty state ─── */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;text-align:center;gap:14px}
+.empty-icon{font-size:60px;opacity:.25}
+.empty-title{font-size:19px;font-weight:600;color:var(--text-secondary)}
+.empty-desc{font-size:13.5px;color:var(--text-muted);max-width:360px;line-height:1.65}
+.empty-upload{background:linear-gradient(135deg,var(--accent),var(--accent-dim));border:none;border-radius:8px;padding:11px 24px;font-size:14px;font-weight:700;color:#000;cursor:pointer;transition:opacity .2s}
+.empty-upload:hover{opacity:.88}
+
+/* ─── Dashboard ─── */
+.dashboard{display:none}
+.dashboard.visible{display:block}
+.section-hd{display:flex;align-items:center;gap:10px;margin-bottom:15px}
+.section-title{font-size:14.5px;font-weight:600}
+.section-badge{font-size:11px;padding:2px 9px;border-radius:20px;background:var(--bg-card);color:var(--text-muted);border:1px solid var(--border)}
+
+/* ─── Cards ─── */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-bottom:22px}
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:18px 18px 16px;position:relative;overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.card:hover{border-color:rgba(240,180,41,.25);box-shadow:0 4px 20px rgba(0,0,0,.35)}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--card-accent,var(--border));border-radius:12px 12px 0 0}
+.card-mostafa{background:linear-gradient(140deg,rgba(240,180,41,.07),var(--bg-card))}
+.card-hd{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.card-name{font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em}
+.card-ico{width:28px;height:28px;border-radius:6px;background:rgba(240,180,41,.1);display:flex;align-items:center;justify-content:center;font-size:15px}
+.card-val{font-size:34px;font-weight:700;line-height:1;margin-bottom:9px;font-variant-numeric:tabular-nums}
+.card-sig{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:600;letter-spacing:.02em;border:1px solid transparent}
+.card-sig::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+.card-hint{font-size:10.5px;color:var(--text-muted);margin-top:7px}
+.sig-generational{background:rgba(0,255,136,.13);color:var(--green-bright);border-color:rgba(0,255,136,.28)}
+.sig-high{background:rgba(34,197,94,.13);color:var(--green);border-color:rgba(34,197,94,.28)}
+.sig-moderate{background:rgba(234,179,8,.13);color:var(--yellow);border-color:rgba(234,179,8,.28)}
+.sig-wait{background:rgba(249,115,22,.13);color:var(--orange);border-color:rgba(249,115,22,.28)}
+.sig-aside{background:rgba(239,68,68,.13);color:var(--red);border-color:rgba(239,68,68,.28)}
+.sig-neutral{background:rgba(139,148,158,.1);color:var(--text-muted);border-color:var(--border)}
+
+/* ─── Chart ─── */
+.chart-section{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:22px;margin-bottom:22px}
+.chart-hd{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+.chart-sub{font-size:11.5px;color:var(--text-muted);margin-top:3px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.leg-item{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-secondary)}
+.leg-line{width:22px;height:3px;border-radius:2px}
+.leg-dash{width:22px;height:0;border-top:2px dashed currentColor}
+.leg-vline{width:2px;height:14px;border-radius:1px}
+.chart-wrap{position:relative;height:300px}
+
+/* ─── Explanations ─── */
+.expls{background:var(--bg-secondary);border-top:1px solid var(--border);padding:32px 22px 40px}
+.expls-title{font-size:19px;font-weight:700;margin-bottom:6px}
+.expls-sub{font-size:13px;color:var(--text-muted);margin-bottom:28px}
+.expls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.expl-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:22px}
+.expl-name{font-size:13.5px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.expl-tag{font-size:10.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:11px}
+.expl-body{font-size:13px;color:var(--text-secondary);line-height:1.72}
+.expl-body strong{color:var(--accent)}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg-primary)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted)}
+
+/* ─── Responsive ─── */
+@media(max-width:768px){
+  .sidebar{display:none}
+  .main{margin-left:0}
+  .content{padding:14px}
+  .expls{padding:20px 14px 30px}
+  .cards-grid{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}
+  .card-val{font-size:26px}
+  .header{padding:11px 14px}
+  select{min-width:115px;font-size:12.5px}
+  .chart-wrap{height:240px}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════ SIDEBAR ═══════════════════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">Au</div>
+    <div>
+      <div class="logo-text">Gold COT</div>
+      <div class="logo-sub">Commitment of Traders</div>
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Navigation</div>
+    <div class="nav-item active" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+      <span>📊</span> Dashboard
+    </div>
+    <div class="nav-item" onclick="document.getElementById('chartAnchor').scrollIntoView({behavior:'smooth'})">
+      <span>📈</span> Chart
+    </div>
+    <div class="nav-item" onclick="document.getElementById('explAnchor').scrollIntoView({behavior:'smooth'})">
+      <span>📖</span> How To Read
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Signal Guide</div>
+    <div class="sig-row"><span class="nav-dot" style="background:var(--green-bright)"></span>Generational Entry</div>
+    <div class="sig-row"><span class="nav-dot" style="background:var(--green)"></span>High Conviction</div>
+    <div class="sig-row"><span class="nav-dot" style="background:var(--yellow)"></span>Moderate</div>
+    <div class="sig-row"><span class="nav-dot" style="background:var(--orange)"></span>Wait</div>
+    <div class="sig-row"><span class="nav-dot" style="background:var(--red)"></span>Stand Aside</div>
+  </div>
+
+  <div class="sidebar-footer">
+    <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+      ⬆&nbsp; Upload Excel File
+    </button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="handleUpload(event)">
+    <div class="upload-status" id="uploadStatus">No file loaded</div>
+  </div>
+</aside>
+
+<!-- ═══════════════════════════ MAIN ═══════════════════════════ -->
+<div class="main">
+
+  <!-- Header -->
+  <header class="header">
+    <div>
+      <div class="header-title">Gold COT Dashboard</div>
+      <div class="header-sub">Commitment of Traders · Weekly Analysis</div>
+    </div>
+    <div class="controls">
+      <div class="ctrl-group">
+        <div class="ctrl-label">Rolling Period</div>
+        <select id="selPeriod" onchange="onPeriodChange()" disabled>
+          <option value="">Select Period</option>
+          <option value="1 Year">1 Year</option>
+          <option value="2 Year">2 Year</option>
+          <option value="3 Year">3 Year</option>
+          <option value="4 Year">4 Year</option>
+          <option value="5 Year">5 Year</option>
+          <option value="7 Year">7 Year</option>
+          <option value="10 Year">10 Year</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label">Date</div>
+        <select id="selDate" onchange="onDateChange()" disabled>
+          <option value="">Select Date</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- Empty state -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">📂</div>
+      <div class="empty-title">Upload Your Excel File</div>
+      <div class="empty-desc">Click the button below (or in the sidebar) to load your <strong>gold_cot_complete.xlsx</strong>. The dropdowns will populate automatically.</div>
+      <button class="empty-upload" onclick="document.getElementById('fileInput').click()">
+        ⬆&nbsp; Upload gold_cot_complete.xlsx
+      </button>
+    </div>
+
+    <!-- Dashboard (hidden until file loaded) -->
+    <div class="dashboard" id="dashboard">
+
+      <!-- Index Cards -->
+      <div class="section-hd">
+        <div class="section-title">COT Indices</div>
+        <div class="section-badge" id="dateBadge">—</div>
+      </div>
+
+      <div class="cards-grid">
+
+        <!-- Mostafa (featured) -->
+        <div class="card card-mostafa" id="cMostafa">
+          <div class="card-hd">
+            <div class="card-name">Mostafa Index</div>
+            <div class="card-ico">⭐</div>
+          </div>
+          <div class="card-val" id="vMostafa">—</div>
+          <div class="card-sig sig-neutral" id="sMostafa">—</div>
+          <div class="card-hint">Composite signal · lower = better</div>
+        </div>
+
+        <!-- Producers -->
+        <div class="card" id="cProducers">
+          <div class="card-hd">
+            <div class="card-name">Producers Index</div>
+            <div class="card-ico">⛏️</div>
+          </div>
+          <div class="card-val" id="vProducers">—</div>
+          <div class="card-sig sig-neutral" id="sProducers">—</div>
+          <div class="card-hint">YOU WANT THIS HIGH</div>
+        </div>
+
+        <!-- MM -->
+        <div class="card" id="cMM">
+          <div class="card-hd">
+            <div class="card-name">MM Index</div>
+            <div class="card-ico">🏦</div>
+          </div>
+          <div class="card-val" id="vMM">—</div>
+          <div class="card-sig sig-neutral" id="sMM">—</div>
+          <div class="card-hint">YOU WANT THIS LOW</div>
+        </div>
+
+        <!-- OtherBig -->
+        <div class="card" id="cOtherBig">
+          <div class="card-hd">
+            <div class="card-name">OtherBig Index</div>
+            <div class="card-ico">🏛️</div>
+          </div>
+          <div class="card-val" id="vOtherBig">—</div>
+          <div class="card-sig sig-neutral" id="sOtherBig">—</div>
+          <div class="card-hint">YOU WANT THIS HIGH</div>
+        </div>
+
+        <!-- NR -->
+        <div class="card" id="cNR">
+          <div class="card-hd">
+            <div class="card-name">NR Index</div>
+            <div class="card-ico">👥</div>
+          </div>
+          <div class="card-val" id="vNR">—</div>
+          <div class="card-sig sig-neutral" id="sNR">—</div>
+          <div class="card-hint">YOU WANT THIS LOW</div>
+        </div>
+
+        <!-- Open Interest -->
+        <div class="card" id="cOI">
+          <div class="card-hd">
+            <div class="card-name">Open Interest</div>
+            <div class="card-ico">📊</div>
+          </div>
+          <div class="card-val" style="font-size:26px" id="vOI">—</div>
+          <div class="card-hint" style="margin-top:6px">Total contracts outstanding</div>
+        </div>
+
+      </div><!-- /cards-grid -->
+
+      <!-- Chart -->
+      <div id="chartAnchor"></div>
+      <div class="chart-section">
+        <div class="chart-hd">
+          <div>
+            <div class="section-title">Mostafa Index — Historical View</div>
+            <div class="chart-sub" id="chartSub">Select a period and date above</div>
+          </div>
+          <div class="legend">
+            <div class="leg-item">
+              <div class="leg-line" style="background:var(--accent)"></div>
+              Mostafa Index
+            </div>
+            <div class="leg-item" style="color:var(--green)">
+              <div class="leg-dash"></div>
+              Entry Zone (100)
+            </div>
+            <div class="leg-item" style="color:var(--green-bright)">
+              <div class="leg-dash"></div>
+              Generational (75)
+            </div>
+            <div class="leg-item" style="color:var(--indigo)">
+              <div class="leg-vline" style="background:var(--indigo)"></div>
+              Selected Date
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="cotChart"></canvas>
+        </div>
+      </div>
+
+    </div><!-- /dashboard -->
+  </div><!-- /content -->
+
+  <!-- Explanations -->
+  <div class="expls" id="explAnchor">
+    <div class="expls-title">How To Read This Dashboard</div>
+    <div class="expls-sub">A plain-English guide to every component in the Gold COT Dashboard</div>
+    <div class="expls-grid">
+
+      <div class="expl-card">
+        <div class="expl-name">⭐ Mostafa Index</div>
+        <div class="expl-tag">Composite Signal · Lower is Better</div>
+        <div class="expl-body">
+          The Mostafa Index combines all four signals into one number. Formula:<br><br>
+          <strong>(100 − Producers) + MM + (100 − OtherBig) + NR</strong><br><br>
+          Maximum possible = 400.<br><br>
+          Below 75 → <strong>Generational Entry</strong><br>
+          75 to 100 → <strong>High Conviction Buy</strong><br>
+          100 to 150 → <strong>Moderate Setup</strong><br>
+          150 to 200 → <strong>Wait</strong><br>
+          Above 200 → <strong>Stand Aside</strong><br><br>
+          The lower the number the better the setup.
+        </div>
+      </div>
+
+      <div class="expl-card">
+        <div class="expl-name">⛏️ Producers Index</div>
+        <div class="expl-tag">Mining Companies · YOU WANT THIS HIGH</div>
+        <div class="expl-body">
+          Gold mining companies report their futures positions to the US government every week. When miners stop hedging (selling forward), they believe prices are going higher.<br><br>
+          A HIGH reading above 75 means miners are confident. A LOW reading below 25 means miners are scared and hedging heavily.<br><br>
+          <strong>YOU WANT THIS HIGH.</strong>
+        </div>
+      </div>
+
+      <div class="expl-card">
+        <div class="expl-name">🏦 MM Index</div>
+        <div class="expl-tag">Hedge Funds · YOU WANT THIS LOW</div>
+        <div class="expl-body">
+          Managed Money tracks hedge funds and professional traders. These are momentum followers who pile in when gold is rising and sell when it falls. They are wrong at extremes.<br><br>
+          A LOW reading below 25 means they have given up on gold — historically a strong buy signal. A HIGH reading above 80 means they are crowded and vulnerable.<br><br>
+          <strong>YOU WANT THIS LOW.</strong>
+        </div>
+      </div>
+
+      <div class="expl-card">
+        <div class="expl-name">🏛️ OtherBig Index</div>
+        <div class="expl-tag">Institutions · YOU WANT THIS HIGH</div>
+        <div class="expl-body">
+          Other Big tracks sovereign wealth funds, large family offices, and institutional investors. These are smart, patient, long-term allocators. Unlike hedge funds they buy on weakness not strength.<br><br>
+          A HIGH reading above 60 means institutions are accumulating — follow them. A LOW reading means they are absent or reducing.<br><br>
+          <strong>YOU WANT THIS HIGH.</strong>
+        </div>
+      </div>
+
+      <div class="expl-card">
+        <div class="expl-name">👥 NR Index</div>
+        <div class="expl-tag">Retail Traders · YOU WANT THIS LOW</div>
+        <div class="expl-body">
+          Non-Reportable tracks small retail traders — the last group to enter any trend. They consistently buy tops and sell bottoms.<br><br>
+          A LOW reading below 25 means retail has given up — you are early. A HIGH reading above 75 means retail is flooding in — the move is likely mature.<br><br>
+          <strong>YOU WANT THIS LOW.</strong>
+        </div>
+      </div>
+
+      <div class="expl-card">
+        <div class="expl-name">🗓️ Rolling Period</div>
+        <div class="expl-tag">Lookback Window</div>
+        <div class="expl-body">
+          The rolling period controls how far back the COT Index calculation looks to find the minimum and maximum positions. A 1-year window compares today to the past 52 weeks only. A 10-year window compares today to the past decade.<br><br>
+          Longer windows give more historically meaningful signals. We recommend using <strong>3-year</strong> as your primary and confirming with 5-year and 10-year.
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ═══════════════════════════ SCRIPT ═══════════════════════════ -->
+<script>
+// ──────────────────────────────────────────────
+// State
+// ──────────────────────────────────────────────
+let wb = {};          // { sheetName: [ row, ... ] }
+let activeChart = null;
+
+// ──────────────────────────────────────────────
+// File Upload
+// ──────────────────────────────────────────────
+function handleUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('uploadStatus');
+  statusEl.textContent = 'Reading file…';
+  statusEl.className = 'upload-status';
+
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const data = new Uint8Array(ev.target.result);
+      const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+      wb = {};
+      workbook.SheetNames.forEach(name => {
+        const ws = workbook.Sheets[name];
+        const rows = XLSX.utils.sheet_to_json(ws, { raw: false, dateNF: 'yyyy-mm-dd' });
+        wb[name] = rows;
+      });
+      const n = Object.keys(wb).length;
+      statusEl.textContent = '✓ Loaded ' + file.name + ' (' + n + ' sheets)';
+      statusEl.className = 'upload-status ok';
+
+      // Enable dropdowns
+      document.getElementById('selPeriod').disabled = false;
+      document.getElementById('selDate').disabled = false;
+
+      // Hide empty state
+      document.getElementById('emptyState').style.display = 'none';
+
+      // Auto-select 3 Year if available, else first sheet
+      const preferredPeriods = ['3 Year','5 Year','1 Year'];
+      let pick = preferredPeriods.find(p => wb[p]) || Object.keys(wb)[0];
+      if (pick) {
+        document.getElementById('selPeriod').value = pick;
+        onPeriodChange();
+      }
+    } catch(err) {
+      console.error(err);
+      statusEl.textContent = '✗ Error: ' + err.message;
+      alert('Could not read Excel file.\n\n' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ──────────────────────────────────────────────
+// Dropdown handlers
+// ──────────────────────────────────────────────
+function onPeriodChange() {
+  const period = document.getElementById('selPeriod').value;
+  if (!period || !wb[period]) return;
+
+  const rows = wb[period];
+  const sel = document.getElementById('selDate');
+  sel.innerHTML = '<option value="">Select Date</option>';
+
+  // Sort newest first for dropdown
+  const sorted = [...rows].sort((a, b) => toDate(b.Date) - toDate(a.Date));
+  sorted.forEach(row => {
+    const opt = document.createElement('option');
+    opt.value = row.Date;
+    opt.textContent = fmtDate(row.Date);
+    sel.appendChild(opt);
+  });
+
+  // Auto-select most recent
+  if (sorted.length > 0) {
+    sel.value = sorted[0].Date;
+    onDateChange();
+  }
+}
+
+function onDateChange() {
+  const period = document.getElementById('selPeriod').value;
+  const date   = document.getElementById('selDate').value;
+  if (!period || !date || !wb[period]) return;
+
+  const rows = wb[period];
+  const row  = rows.find(r => String(r.Date) === String(date));
+  if (!row) return;
+
+  render(row, rows, period, date);
+}
+
+// ──────────────────────────────────────────────
+// Date helpers
+// ──────────────────────────────────────────────
+function toDate(d) {
+  if (!d) return new Date(0);
+  const dt = new Date(d);
+  return isNaN(dt) ? new Date(0) : dt;
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d);
+  if (isNaN(dt)) return String(d);
+  return dt.toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+}
+
+function fmtNum(n) {
+  if (n === undefined || n === null || n === '') return '—';
+  const v = parseFloat(n);
+  if (isNaN(v)) return String(n);
+  if (Math.abs(v) >= 1e6) return (v/1e6).toFixed(3) + 'M';
+  if (Math.abs(v) >= 1e3) return v.toLocaleString('en-US',{maximumFractionDigits:0});
+  return v.toFixed(1);
+}
+
+function fmtIdx(n) {
+  if (n === undefined || n === null || n === '') return '—';
+  const v = parseFloat(n);
+  return isNaN(v) ? String(n) : v.toFixed(1);
+}
+
+// ──────────────────────────────────────────────
+// Signal logic
+// ──────────────────────────────────────────────
+// Mostafa / composite signal from Excel Signal column or value
+function mostafaSig(row) {
+  // Prefer the Signal column from Excel if present
+  const raw = row.Signal ? String(row.Signal).trim().toUpperCase() : '';
+  if (raw) {
+    if (raw.includes('GENERATIONAL')) return { label:'GENERATIONAL ENTRY', cls:'sig-generational', color:'#00ff88' };
+    if (raw.includes('HIGH'))         return { label:'HIGH CONVICTION',    cls:'sig-high',         color:'#22c55e' };
+    if (raw.includes('MODERATE'))     return { label:'MODERATE',           cls:'sig-moderate',     color:'#eab308' };
+    if (raw.includes('WAIT'))         return { label:'WAIT',               cls:'sig-wait',         color:'#f97316' };
+    if (raw.includes('ASIDE'))        return { label:'STAND ASIDE',        cls:'sig-aside',        color:'#ef4444' };
+  }
+  // Fallback: compute from value
+  const v = parseFloat(row.Mostafa_Index);
+  if (isNaN(v)) return { label:'—', cls:'sig-neutral', color:'#30363d' };
+  if (v < 75)   return { label:'GENERATIONAL ENTRY', cls:'sig-generational', color:'#00ff88' };
+  if (v < 100)  return { label:'HIGH CONVICTION',    cls:'sig-high',         color:'#22c55e' };
+  if (v < 150)  return { label:'MODERATE',           cls:'sig-moderate',     color:'#eab308' };
+  if (v < 200)  return { label:'WAIT',               cls:'sig-wait',         color:'#f97316' };
+  return            { label:'STAND ASIDE',        cls:'sig-aside',        color:'#ef4444' };
+}
+
+// Individual index signals
+function idxSig(type, v) {
+  const n = parseFloat(v);
+  if (isNaN(n)) return { label:'—', cls:'sig-neutral' };
+  switch(type) {
+    case 'producers': // want HIGH
+      if (n >= 75) return { label:'STRONG',   cls:'sig-high' };
+      if (n >= 50) return { label:'MODERATE', cls:'sig-moderate' };
+      if (n >= 25) return { label:'WEAK',     cls:'sig-wait' };
+      return             { label:'BEARISH',   cls:'sig-aside' };
+    case 'mm': // want LOW
+      if (n <= 25) return { label:'VERY BULLISH', cls:'sig-high' };
+      if (n <= 50) return { label:'BULLISH',      cls:'sig-moderate' };
+      if (n <= 75) return { label:'CAUTION',      cls:'sig-wait' };
+      return             { label:'CROWDED',       cls:'sig-aside' };
+    case 'otherbig': // want HIGH
+      if (n >= 60) return { label:'ACCUMULATING', cls:'sig-high' };
+      if (n >= 40) return { label:'NEUTRAL',      cls:'sig-moderate' };
+      if (n >= 20) return { label:'REDUCING',     cls:'sig-wait' };
+      return             { label:'ABSENT',        cls:'sig-aside' };
+    case 'nr': // want LOW
+      if (n <= 25) return { label:'EARLY',    cls:'sig-high' };
+      if (n <= 50) return { label:'BUILDING', cls:'sig-moderate' };
+      if (n <= 75) return { label:'LATE',     cls:'sig-wait' };
+      return             { label:'CROWDED',   cls:'sig-aside' };
+  }
+  return { label:'—', cls:'sig-neutral' };
+}
+
+function applySig(elId, sig) {
+  const el = document.getElementById(elId);
+  el.textContent = sig.label;
+  el.className = 'card-sig ' + sig.cls;
+}
+
+// ──────────────────────────────────────────────
+// Render dashboard
+// ──────────────────────────────────────────────
+function render(row, allRows, period, selectedDate) {
+  // Show dashboard
+  document.getElementById('dashboard').classList.add('visible');
+
+  // Date badge
+  document.getElementById('dateBadge').textContent = fmtDate(selectedDate);
+
+  // ── Mostafa ──
+  document.getElementById('vMostafa').textContent = fmtIdx(row.Mostafa_Index);
+  const ms = mostafaSig(row);
+  applySig('sMostafa', ms);
+  document.getElementById('cMostafa').style.setProperty('--card-accent', ms.color);
+
+  // ── Producers ──
+  document.getElementById('vProducers').textContent = fmtIdx(row.Producers_Index);
+  applySig('sProducers', idxSig('producers', row.Producers_Index));
+
+  // ── MM ──
+  document.getElementById('vMM').textContent = fmtIdx(row.MM_Index);
+  applySig('sMM', idxSig('mm', row.MM_Index));
+
+  // ── OtherBig ──
+  document.getElementById('vOtherBig').textContent = fmtIdx(row.OtherBig_Index);
+  applySig('sOtherBig', idxSig('otherbig', row.OtherBig_Index));
+
+  // ── NR ──
+  document.getElementById('vNR').textContent = fmtIdx(row.NR_Index);
+  applySig('sNR', idxSig('nr', row.NR_Index));
+
+  // ── Open Interest ──
+  document.getElementById('vOI').textContent = fmtNum(row.Open_Interest_All);
+
+  // ── Chart ──
+  buildChart(allRows, selectedDate, period);
+}
+
+// ──────────────────────────────────────────────
+// Chart
+// ──────────────────────────────────────────────
+function buildChart(rows, selectedDate, period) {
+  // Sort ascending for the chart
+  const sorted = [...rows].sort((a, b) => toDate(a.Date) - toDate(b.Date));
+
+  const labels = sorted.map(r => r.Date);
+  const values = sorted.map(r => {
+    const v = parseFloat(r.Mostafa_Index);
+    return isNaN(v) ? null : v;
+  });
+
+  const selIdx = labels.findIndex(d => String(d) === String(selectedDate));
+  const fmtLabels = labels.map(d => fmtDate(d));
+
+  document.getElementById('chartSub').textContent =
+    period + ' Rolling Window · Selected: ' + fmtDate(selectedDate);
+
+  if (activeChart) { activeChart.destroy(); activeChart = null; }
+
+  const ctx = document.getElementById('cotChart').getContext('2d');
+
+  // Gradient fill
+  const grad = ctx.createLinearGradient(0, 0, 0, 300);
+  grad.addColorStop(0, 'rgba(240,180,41,0.28)');
+  grad.addColorStop(1, 'rgba(240,180,41,0.00)');
+
+  // Point styling — only show a dot on the selected date
+  const ptBg    = values.map((_, i) => i === selIdx ? '#6366f1' : 'transparent');
+  const ptBdr   = values.map((_, i) => i === selIdx ? '#818cf8' : 'transparent');
+  const ptSize  = values.map((_, i) => i === selIdx ? 7 : 0);
+  const ptHover = values.map((_, i) => i === selIdx ? 9 : 4);
+
+  const annotations = {
+    entryZone: {
+      type: 'line',
+      yMin: 100, yMax: 100,
+      borderColor: '#22c55e',
+      borderWidth: 1.5,
+      borderDash: [6, 5],
+      label: {
+        content: 'Entry Zone (100)',
+        display: true,
+        position: 'end',
+        backgroundColor: 'rgba(34,197,94,0.12)',
+        color: '#22c55e',
+        font: { size: 11, weight: '600' },
+        padding: { x: 7, y: 3 },
+        borderRadius: 4,
+      }
+    },
+    generationalZone: {
+      type: 'line',
+      yMin: 75, yMax: 75,
+      borderColor: '#00ff88',
+      borderWidth: 1.5,
+      borderDash: [6, 5],
+      label: {
+        content: 'Generational Zone (75)',
+        display: true,
+        position: 'end',
+        backgroundColor: 'rgba(0,255,136,0.09)',
+        color: '#00ff88',
+        font: { size: 11, weight: '600' },
+        padding: { x: 7, y: 3 },
+        borderRadius: 4,
+      }
+    }
+  };
+
+  if (selIdx >= 0) {
+    annotations.selectedDate = {
+      type: 'line',
+      xMin: selIdx, xMax: selIdx,
+      borderColor: '#6366f1',
+      borderWidth: 1.5,
+      borderDash: [5, 4],
+      label: {
+        content: fmtDate(selectedDate),
+        display: true,
+        position: 'start',
+        backgroundColor: 'rgba(99,102,241,0.13)',
+        color: '#818cf8',
+        font: { size: 11, weight: '600' },
+        padding: { x: 7, y: 3 },
+        borderRadius: 4,
+        yAdjust: -8,
+      }
+    };
+  }
+
+  activeChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: fmtLabels,
+      datasets: [{
+        label: 'Mostafa Index',
+        data: values,
+        borderColor: '#f0b429',
+        backgroundColor: grad,
+        borderWidth: 2,
+        pointBackgroundColor: ptBg,
+        pointBorderColor: ptBdr,
+        pointRadius: ptSize,
+        pointHoverRadius: ptHover,
+        fill: true,
+        tension: 0.35,
+        spanGaps: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1c2128',
+          borderColor: '#30363d',
+          borderWidth: 1,
+          titleColor: '#8b949e',
+          bodyColor: '#e6edf3',
+          padding: 11,
+          callbacks: {
+            title: items => items[0].label,
+            label: item => '  Mostafa Index: ' + (item.raw !== null ? Number(item.raw).toFixed(1) : '—'),
+          }
+        },
+        annotation: { annotations }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(48,54,61,0.45)', drawTicks: false },
+          ticks: { color: '#6e7681', maxTicksLimit: 10, maxRotation: 35, font: { size: 11 } },
+          border: { color: '#30363d' }
+        },
+        y: {
+          grid: { color: 'rgba(48,54,61,0.45)', drawTicks: false },
+          ticks: { color: '#6e7681', font: { size: 11 }, callback: v => Math.round(v) },
+          border: { color: '#30363d' }
+        }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
